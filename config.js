@@ -1,6 +1,6 @@
 
-const SUPABASE_URL='https://ovpoiiznjzmzehqfzblu.supabase.co';
-const SUPABASE_KEY='sb_publishable_qQ_Mc93GvoSRu9xLKVOgiw_RNjXqyAg';
+SUPABASE_URL= 'https://vuwhutohfimrvpqiqxvv.supabase.co'
+SUPABASE_PUBLISHABLE_KEY= 'sb_publishable_3P7xsiUP7FBZ_EhJPmPOyw_P0-esrcw'
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{lock:(n,t,fn)=>fn()}}); // lock แบบไม่รอ: กัน error ของ Web Locks ตอนเปิดผ่าน file://
 
 // ตั้งค่าร้าน (ใช้กับระบบชำระเงิน)
