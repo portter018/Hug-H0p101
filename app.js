@@ -27,8 +27,14 @@ const paid=b=>b.pay&&!b.pay.void?b.pay:null;
 const cust=id=>db.customers.find(c=>c.id===id),pet=id=>db.pets.find(p=>p.id===id);
 const petLabel=p=>p?p.name+' ('+(cust(p.cid)?.name||'-')+')':'-';
 const badge=s=>`<span class="chip s-${s}">${ST[s]}</span>`;
+const onl=b=>b.online?' <span class="chip s-online" title="ลูกค้าจองเองผ่านเว็บ">🌐 ออนไลน์</span>':'';                 // ลูกค้าจองเอง
+const pend=b=>!!(b.pay_req&&!b.pay_req.rejected&&!paid(b));   // ลูกค้าแจ้งโอนแล้ว รอแอดมินตรวจ
+const reqTag=b=>pend(b)?`<div style="margin-top:4px"><span class="chip s-waiting">📩 ลูกค้าแจ้งโอน ${baht(b.pay_req.amount)}</span>${b.pay_req.slip?` <button class="btn alt sm" data-act="slip" data-id="${b.id}">ดูสลิป</button>`:''}${b.pay_req.ref?`<div class="mute">อ้างอิง: ${esc(b.pay_req.ref)}</div>`:''}</div>`
+ :b.pay_req?.rejected&&!paid(b)?`<div style="margin-top:4px"><span class="chip s-cancel">❌ ปฏิเสธการแจ้งชำระ</span><div class="mute">${esc(b.pay_req.rejected.reason)}</div></div>`:'';
 const show=(el,on)=>{el.hidden=!on};
-let user=null,ui={tab:'dash',range:'week',fr:'today',qdate:ds(new Date()),hpet:'all'};
+let user=null,ui={tab:'dash',range:'week',fr:'today',qdate:ds(new Date()),hpet:'all',cat:'all',ccat:'all',sort:'pop',q:''};
+try{Object.assign(ui,JSON.parse(sessionStorage.getItem('shopUi')||'{}'))}catch(e){}   // จำค่าตอนกดกลับจากหน้ารายละเอียด
+const keepUi=()=>{try{sessionStorage.setItem('shopUi',JSON.stringify({tab:ui.tab,cat:ui.cat,ccat:ui.ccat,sort:ui.sort,q:ui.q}))}catch(e){}};
 const TITLES={dash:'แผงควบคุม',book:'จองคิว',queue:'คิววันนี้',pay:'การชำระเงิน',cust:'ลูกค้า',svc:'บริการและราคา',hist:'ประวัติการใช้บริการ'};
 const DAYS={today:1,week:7,month:30,year:365};
 
@@ -97,10 +103,11 @@ function qrSvg(text){
 function payNow(id){
  const b=db.bookings.find(x=>x.id===id);if(!b)return;
  if(paid(b))return showReceipt(id);
- const d=$('#dlg'),due=r2(b.price);let m='cash';
+ const d=$('#dlg'),due=r2(b.price);let m=pend(b)?'transfer':'cash';
  const LBL={transfer:'เลขอ้างอิงสลิป / ชื่อผู้โอน (ถ้ามี)',card:'เลขอนุมัติบัตร / 4 หลักท้าย (ถ้ามี)'};
  d.innerHTML=`<form id="payF"><h3>รับชำระเงิน</h3>
  <div class="mute">${esc(petLabel(pet(b.pid)))} · ${esc(b.sname)} · ${dfmt(b.date)}</div>
+ ${pend(b)?`<div class="info" style="margin-top:10px">📩 ลูกค้าแจ้งโอน <b>${baht(b.pay_req.amount)}</b>${b.pay_req.ref?' · อ้างอิง '+esc(b.pay_req.ref):''} ${b.pay_req.slip?`<button type="button" class="btn alt sm" data-act="slip" data-id="${b.id}">ดูสลิป</button>`:''}<div class="mute">ตรวจยอดในบัญชีก่อน แล้วกด “ยืนยันรับชำระ” — ถ้าไม่ถูกต้องกด “ปฏิเสธ”</div><div class="acts" style="margin-top:8px"><button type="button" class="btn bad sm" data-act="rejectPay" data-id="${b.id}">❌ ปฏิเสธการแจ้งชำระ</button></div></div>`:''}
  <div class="payrow"><span>ราคา</span><b>${baht(due)}</b></div>
  <label for="pd">ส่วนลด (บาท)</label><input id="pd" type="number" min="0" max="${due}" step="0.01" value="0" inputmode="decimal">
  <div class="payrow tot"><span>ยอดที่ต้องชำระ</span><b id="pnet"></b></div>
@@ -142,8 +149,10 @@ function payNow(id){
   if(m==='cash'){p.received=rc===null?n:rc;p.change=r2(p.received-n)}
   else if($('#prf').value.trim())p.ref=$('#prf').value.trim();
   if(b.pay&&b.pay.void)p.prev=b.pay;
+  if(pend(b))p.req=b.pay_req;   // เก็บข้อมูลที่ลูกค้าแจ้งโอนไว้ในใบเสร็จ
   b.pay=p;save();d.close();render();showReceipt(id);
  };
+ if(pend(b))$('#prf').value=b.pay_req.ref||'';
  sync();d.showModal();
 }
 
@@ -163,6 +172,37 @@ function showReceipt(id){
  d.showModal();
 }
 
+/* ===== ปฏิเสธการแจ้งชำระ: เลือกสาเหตุ แล้วลูกค้าจะเห็นสาเหตุนี้ ===== */
+const REJECT_REASONS=['สลิปไม่ถูกต้อง / ไม่ชัดเจน','ลูกค้าไม่ได้แนบรูปสลิป','ยอดเงินในสลิปไม่ตรงกับยอดที่ต้องชำระ','ไม่พบยอดเงินเข้าบัญชีของร้าน','โอนผิดบัญชี / ชื่อผู้รับไม่ถูกต้อง','สลิปซ้ำ (เคยใช้แจ้งชำระแล้ว)','วันที่หรือเวลาในสลิปไม่ตรงกับการจอง','อื่นๆ (ระบุเอง)'];
+function rejectPay(id){
+ const b=db.bookings.find(x=>x.id===id);if(!pend(b))return;
+ const d=$('#dlg');
+ d.innerHTML=`<form id="rjF"><h3>❌ ปฏิเสธการแจ้งชำระ</h3>
+ <div class="mute">${esc(petLabel(pet(b.pid)))} · ${esc(b.sname)} · ${baht(b.pay_req.amount)}</div>
+ <label>เลือกสาเหตุ (ลูกค้าจะเห็นข้อความนี้)</label>
+ <div class="reasons">${REJECT_REASONS.map((r,i)=>`<label class="rsn"><input type="radio" name="rr" value="${esc(r)}"${i===0?' checked':''}> <span>${i+1}. ${esc(r)}</span></label>`).join('')}</div>
+ <div id="rjOther" hidden><label for="rjTxt">ระบุสาเหตุ</label><input id="rjTxt" maxlength="120" placeholder="พิมพ์สาเหตุที่ปฏิเสธ"></div>
+ <label for="rjNote">ข้อความเพิ่มเติมถึงลูกค้า (ไม่บังคับ)</label><textarea id="rjNote" rows="2" maxlength="200" placeholder="เช่น กรุณาโอนเพิ่มอีก 50 บาท แล้วแนบสลิปใหม่"></textarea>
+ <div class="err" id="rjErr" role="alert"></div>
+ <div class="acts" style="margin-top:14px;justify-content:flex-end"><button type="button" class="btn alt" id="rjBack">← กลับ</button><button class="btn bad" id="rjOk" style="background:var(--bad);color:#fff;border-color:var(--bad)">ยืนยันปฏิเสธ</button></div></form>`;
+ const other=()=>d.querySelector('input[name=rr]:checked').value===REJECT_REASONS.at(-1);
+ d.querySelectorAll('input[name=rr]').forEach(x=>x.onchange=()=>{$('#rjOther').hidden=!other();if(other())$('#rjTxt').focus()});
+ $('#rjBack').onclick=()=>payNow(id);
+ $('#rjF').onsubmit=e=>{
+  e.preventDefault();
+  const reason=other()?$('#rjTxt').value.trim():d.querySelector('input[name=rr]:checked').value;
+  if(!reason)return $('#rjErr').textContent='กรุณาระบุสาเหตุ';
+  b.pay_req={...b.pay_req,rejected:{reason,note:$('#rjNote').value.trim(),at:new Date().toISOString(),by:user}};
+  save();d.close();render();
+ };
+ if(!d.open)d.showModal();
+}
+async function viewSlip(id){
+ const b=db.bookings.find(x=>x.id===id);if(!b?.pay_req?.slip)return;
+ const{data,error}=await sb.storage.from('slips').createSignedUrl(b.pay_req.slip,600);
+ if(error)return alert('เปิดสลิปไม่สำเร็จ: '+error.message);
+ const z=document.createElement('div');z.className='zoom';z.innerHTML=`<img src="${esc(data.signedUrl)}" alt="สลิปโอนเงิน">`;z.onclick=e=>{e.stopPropagation();z.remove()};(document.querySelector('dialog[open]')||document.body).appendChild(z);   // ถ้ามีหน้าต่างเปิดอยู่ ให้รูปขึ้นทับหน้าต่าง
+}
 function voidPay(id){
  const b=db.bookings.find(x=>x.id===id);if(!b||!paid(b))return;
  const r=prompt('ยกเลิกใบเสร็จ '+(b.pay.no||'')+' — ระบุเหตุผล (จำเป็น)');
@@ -181,18 +221,83 @@ function rPay(){
  const bym=k=>ok.filter(b=>b.pay.method===k);
  $('#payKpi').innerHTML=K('💰','รับชำระรวม',baht(sum(()=>1)),ok.length+' ใบเสร็จ · '+dfmt(a)+' – '+dfmt(z))
   +PM.map(k=>K({cash:'💵',transfer:'📱',card:'💳'}[k],PAY[k],baht(sum(b=>b.pay.method===k)),bym(k).length+' รายการ')).join('');
- const owed=db.bookings.filter(b=>b.status==='done'&&!paid(b)).sort((x,y)=>(y.date+y.time).localeCompare(x.date+x.time));
+ const owed=db.bookings.filter(b=>!paid(b)&&b.status!=='cancel'&&!b.pay_req?.rejected&&(b.status==='done'||b.pay_req))   // ที่ถูกปฏิเสธ ย้ายไปหมวดด้านล่าง.sort((x,y)=>(y.date+y.time).localeCompare(x.date+x.time));
  show($('#owedTable'),owed.length);show($('#owedEmpty'),!owed.length);
  $('#owedSum').textContent=owed.length?'รวมค้างชำระ '+baht(owed.reduce((s,b)=>s+(+b.price||0),0))+' จาก '+owed.length+' รายการ':'';
- $('#owedRows').innerHTML=owed.map(b=>`<tr><td>${dfmt(b.date)} ${b.time}</td><td>${esc(petLabel(pet(b.pid)))}</td><td>${esc(b.sname)}</td><td>${baht(b.price)}${b.pay&&b.pay.void?'<div class="mute">ใบเสร็จ '+esc(b.pay.no||'')+' ถูกยกเลิก</div>':''}</td><td><button class="btn sm" data-act="pay" data-id="${b.id}">รับชำระเงิน</button></td></tr>`).join('');
+ $('#owedRows').innerHTML=owed.map(b=>`<tr><td>${dfmt(b.date)} ${b.time}</td><td>${esc(petLabel(pet(b.pid)))}${onl(b)}</td><td>${esc(b.sname)}<div>${badge(b.status)}</div></td><td>${baht(b.price)}${b.pay&&b.pay.void?'<div class="mute">ใบเสร็จ '+esc(b.pay.no||'')+' ถูกยกเลิก</div>':''}${reqTag(b)}</td><td><button class="btn sm" data-act="pay" data-id="${b.id}">${pend(b)?'ตรวจสอบ + ยืนยัน':'รับชำระเงิน'}</button></td></tr>`).join('');
+ const rej=db.bookings.filter(b=>!paid(b)&&b.status!=='cancel'&&b.pay_req?.rejected).sort((x,y)=>String(y.pay_req.rejected.at).localeCompare(String(x.pay_req.rejected.at)));
+ show($('#rejTable'),rej.length);show($('#rejEmpty'),!rej.length);
+ $('#rejSum').textContent=rej.length?rej.length+' รายการ · รอลูกค้าแจ้งชำระใหม่':'';
+ $('#rejRows').innerHTML=rej.map(b=>{const r=b.pay_req.rejected;return `<tr><td>${dfmt(b.date)} ${b.time}</td><td>${esc(petLabel(pet(b.pid)))}${onl(b)}</td><td>${esc(b.sname)}<div>${badge(b.status)}</div></td><td>${baht(b.price)}</td><td><span class="chip s-cancel">❌ ${esc(r.reason)}</span>${r.note?`<div class="mute">ข้อความถึงลูกค้า: ${esc(r.note)}</div>`:''}<div class="mute">ปฏิเสธเมื่อ ${r.at?ptime({pay:{at:r.at},date:b.date}):'-'}${b.pay_req.slip?` · <button class="btn alt sm" data-act="slip" data-id="${b.id}">ดูสลิปเดิม</button>`:''}</div></td><td><button class="btn alt sm" data-act="pay" data-id="${b.id}">รับชำระเงิน</button></td></tr>`}).join('');
  show($('#payTable'),inR.length);show($('#payEmpty'),!inR.length);
  $('#payRows').innerHTML=inR.map(b=>{const p=b.pay;return `<tr><td>${esc(p.no||'-')}</td><td>${ptime(b)}</td><td>${esc(petLabel(pet(b.pid)))}<div class="mute">${esc(b.sname)}</div></td><td>${PAY[p.method]||'-'}${p.ref?'<div class="mute">'+esc(p.ref)+'</div>':''}</td><td>${p.void?'<s>'+baht(p.amount)+'</s> <span class="chip s-cancel">ยกเลิกแล้ว</span>':baht(p.amount)}</td><td><div class="acts"><button class="btn alt sm" data-act="receipt" data-id="${b.id}">ใบเสร็จ</button>${p.void?'':`<button class="btn bad sm" data-act="voidPay" data-id="${b.id}">ยกเลิก</button>`}</div></td></tr>`}).join('');
 }
 function addCust(){openForm('เพิ่มลูกค้า',[{k:'name',label:'ชื่อลูกค้า'},{k:'phone',label:'เบอร์โทร',type:'tel'}],o=>db.customers.push({id:uid(),...o}))}
 function addPet(cid){openForm('เพิ่มสัตว์เลี้ยงของ '+cust(cid).name,[{k:'name',label:'ชื่อสัตว์เลี้ยง'},{k:'type',label:'ประเภท',opts:['สุนัข','แมว','กระต่าย','อื่นๆ'].map(x=>[x,x])},{k:'breed',label:'สายพันธุ์',req:false},{k:'note',label:'หมายเหตุ (โรค/ภูมิแพ้/นิสัย)',type:'area',req:false}],o=>db.pets.push({id:uid(),cid,...o}))}
+/* ===== บริการ: หมวด + การ์ด ===== */
+const CATS=['อาบน้ำ-ตัดขน','ตัดแต่งขน','ดูแลสุขภาพ','บริการอื่น ๆ'];
+const CAT_ICON={'อาบน้ำ-ตัดขน':'🛁','ตัดแต่งขน':'✂️','ดูแลสุขภาพ':'🩺','บริการอื่น ๆ':'🐾'};
+const catOf=s=>s.category||'บริการอื่น ๆ';
+function compress(f,max=900){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.toBlob(b=>b?ok(b):no(new Error('แปลงรูปไม่สำเร็จ')),'image/jpeg',.85)};i.onerror=()=>no(new Error('ไฟล์นี้ไม่ใช่รูปภาพ'));i.src=URL.createObjectURL(f)})}
 function svcForm(id){
- const s=db.services.find(x=>x.id===id);
- openForm(s?'แก้ไขบริการ':'เพิ่มบริการ',[{k:'name',label:'ชื่อบริการ',val:s?.name},{k:'price',label:'ราคา (บาท)',type:'number',val:s?.price}],o=>{s?(s.name=o.name,s.price=+o.price):db.services.push({id:uid(),name:o.name,price:+o.price})});
+ const s=db.services.find(x=>x.id===id),d=$('#dlg');let img=s?.image||'';
+ const cat=s?catOf(s):(ui.cat!=='all'?ui.cat:CATS[0]);
+ d.innerHTML=`<form id="sf"><h3>${s?'แก้ไขบริการ':'เพิ่มบริการ'}</h3>
+ <label for="sn">ชื่อบริการ</label><input id="sn" required value="${esc(s?.name)}">
+ <label for="sp">ราคา (บาท)</label><input id="sp" type="number" min="0" required value="${esc(s?.price)}">
+ <label for="sc">หมวดหมู่</label><select id="sc">${CATS.map(c=>`<option${c===cat?' selected':''}>${esc(c)}</option>`).join('')}</select>
+ <label for="sd">รายละเอียด</label><textarea id="sd" rows="2" placeholder="อธิบายบริการสั้นๆ">${esc(s?.description)}</textarea>
+ <label for="sfile">รูปบริการ</label><div id="simg"></div>
+ <input id="sfile" type="file" accept="image/*">
+ <input id="spath" placeholder="หรือพิมพ์ที่อยู่รูป เช่น images/services/s01.jpg" value="${esc(img)}" style="margin-top:8px">
+ <div class="err" id="serr" role="alert"></div>
+ <div class="acts" style="margin-top:14px;justify-content:flex-end"><button type="button" class="btn alt" id="x">ยกเลิก</button><button class="btn" id="ssave">บันทึก</button></div></form>`;
+ const draw=()=>{$('#simg').innerHTML=img?`<img class="imgprev" src="${esc(img)}" alt="">`:'<div class="mute" style="margin:4px 0 8px">ยังไม่มีรูป</div>'};
+ draw();$('#x').onclick=()=>d.close();
+ $('#spath').oninput=e=>{img=e.target.value.trim();draw()};
+ $('#sfile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  $('#serr').textContent='กำลังอัปโหลดรูป...';$('#ssave').disabled=true;
+  try{const b=await compress(f),path=uid()+Date.now().toString(36)+'.jpg';
+   const{error}=await sb.storage.from('services').upload(path,b,{contentType:'image/jpeg'});if(error)throw error;
+   img=sb.storage.from('services').getPublicUrl(path).data.publicUrl;$('#spath').value=img;$('#serr').textContent='';draw()}
+  catch(er){$('#serr').textContent='อัปโหลดไม่สำเร็จ: '+er.message}
+  $('#ssave').disabled=false;e.target.value='';
+ };
+ $('#sf').onsubmit=e=>{e.preventDefault();
+  const o={name:$('#sn').value.trim(),price:+$('#sp').value,category:$('#sc').value,description:$('#sd').value.trim(),image:img||null};
+  s?Object.assign(s,o):db.services.push({id:uid(),...o});
+  save();d.close();render()};
+ d.showModal();
+}
+// วาดการ์ดบริการ แยกตามหมวด (admin=true มีปุ่มแก้ไข/ลบ)
+function svcCard(s,admin){
+ return `<article class="scard"><a class="slink" href="service.html?id=${encodeURIComponent(s.id)}" title="ดูรายละเอียด ${esc(s.name)}"><div class="scimg">${s.image?`<img src="${esc(s.image)}" alt="${esc(s.name)}" loading="lazy">`:'<div class="snoimg">🐾</div>'}<span class="tag">${CAT_ICON[catOf(s)]||'🐾'} ${esc(catOf(s))}</span></div><div class="scbody"><div class="scname">${esc(s.name)}</div>${s.description?`<div class="scdesc">${esc(s.description)}</div>`:''}<div class="scprice">${baht(s.price)}</div></div></a>${admin?`<div class="acts scadm"><button class="btn alt sm" data-act="svcEdit" data-id="${s.id}">แก้ไข</button><button class="btn bad sm" data-act="svcDel" data-id="${s.id}">ลบ</button></div>`:`<div class="scadm"><button class="btn sm block" data-book="${s.id}">📅 จองบริการนี้</button></div>`}</article>`;
+}
+// แถบ "เรียงโดย" แบบ Shopee + ช่องค้นหา
+const SORTS=[['pop','ยอดนิยม'],['new','ล่าสุด']];
+function sortBar(){
+ const pr=ui.sort==='pa'||ui.sort==='pd';
+ return `<div class="sortbar"><span class="mute">เรียงโดย</span>${SORTS.map(([v,t])=>`<button type="button" data-sort="${v}" aria-pressed="${ui.sort===v}">${t}</button>`).join('')}
+ <select data-sortsel aria-label="เรียงตามราคา" class="${pr?'on':''}"><option value="" ${pr?'':'selected'} disabled hidden>ราคา</option><option value="pa"${ui.sort==='pa'?' selected':''}>ราคา: น้อยไปมาก</option><option value="pd"${ui.sort==='pd'?' selected':''}>ราคา: มากไปน้อย</option></select>
+ <input type="search" data-q placeholder="🔍 ค้นหาบริการ" value="${esc(ui.q)}" aria-label="ค้นหาบริการ"></div>`;
+}
+function drawCatalog(list,box,bar,cur,key,admin){
+ const all=[...list].sort((a,b)=>a.id.localeCompare(b.id));
+ const cats=[...CATS,...new Set(all.map(catOf).filter(c=>!CATS.includes(c)))];
+ const sb0=bar.previousElementSibling;   // แถบเรียงโดย (อยู่ก่อนแถบหมวด)
+ if(sb0&&sb0.classList.contains('sorthost')&&!sb0.querySelector('.sortbar'))sb0.innerHTML=sortBar();
+ bar.innerHTML=[['all','ทั้งหมด ('+all.length+')'],...cats.filter(c=>all.some(s=>catOf(s)===c)).map(c=>[c,(CAT_ICON[c]||'🐾')+' '+c])].map(([v,t])=>`<button type="button" data-${key}="${esc(v)}" aria-pressed="${v===cur}">${esc(t)}</button>`).join('');
+ const q=ui.q.trim().toLowerCase();
+ let it=all.filter(s=>(cur==='all'||catOf(s)===cur)&&(!q||(s.name+' '+(s.description||'')+' '+catOf(s)).toLowerCase().includes(q)));
+ if(ui.sort==='pop'&&!q){   // ยอดนิยม = แยกตามหมวดเหมือนเดิม
+  box.innerHTML=cats.filter(c=>cur==='all'||c===cur).map(c=>{const g=it.filter(s=>catOf(s)===c);return g.length?`<section class="catsec"><h2 class="cath">${CAT_ICON[c]||'🐾'} ${esc(c)} <span class="mute">${g.length} รายการ</span></h2><div class="sgrid">${g.map(s=>svcCard(s,admin)).join('')}</div></section>`:''}).join('');
+  return;
+ }
+ if(ui.sort==='new')it.sort((a,b)=>String(b.created_at||b.id).localeCompare(String(a.created_at||a.id)));
+ if(ui.sort==='pa')it.sort((a,b)=>a.price-b.price);
+ if(ui.sort==='pd')it.sort((a,b)=>b.price-a.price);
+ box.innerHTML=it.length?`<p class="mute" style="margin:0 0 12px">พบ ${it.length} รายการ${q?` สำหรับ “${esc(ui.q)}”`:''}</p><div class="sgrid">${it.map(s=>svcCard(s,admin)).join('')}</div>`:`<div class="empty">ไม่พบบริการ${q?` “${esc(ui.q)}”`:''}</div>`;
 }
 function delSvc(id){if(confirm('ลบบริการนี้? คิวเดิมยังเก็บชื่อและราคาไว้')){db.services=db.services.filter(s=>s.id!==id);save();render()}}
 
@@ -226,69 +331,112 @@ function rDash(){
  const top=Object.entries(g).sort((x,y)=>y[1].r-x[1].r).slice(0,6),tr=top.reduce((s,x)=>s+x[1].r,0)||1;
  $('#topList').innerHTML=top.length?top.map(([n,s])=>`<div class="sv"><div class="r"><b>${esc(n)}</b><b style="color:var(--pri)">${Math.round(s.r/tr*100)}%</b></div><div class="prog"><i style="width:${Math.round(s.r/tr*100)}%"></i></div><div class="r mute"><span>${baht(s.r)}</span><span>${s.n} คิว</span></div></div>`).join(''):'<div class="empty">ยังไม่มีบริการที่เสร็จสิ้นในช่วงนี้</div>';
 }
-function rBook(){
- const rows=db.bookings.filter(b=>b.status==='booked'&&b.date>=ds(new Date())).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
- show($('#bookTable'),rows.length);show($('#bookEmpty'),!rows.length);
- $('#bookRows').innerHTML=rows.map(b=>`<tr><td>${dfmt(b.date)}</td><td>${b.time}</td><td>${esc(petLabel(pet(b.pid)))}</td><td>${esc(b.sname)}</td><td>${baht(b.price)}</td><td><button class="btn bad sm" data-act="st" data-st="cancel" data-id="${b.id}">ยกเลิกคิว</button></td></tr>`).join('');
+/* ===== ปุ่มเลื่อนขั้นตอน: ①จองแล้ว → ②รอคิว → ③กำลังให้บริการ → ④เสร็จสิ้น ===== */
+const BTN=(act,id,t,cls='',st='')=>`<button class="btn ${cls} sm" data-act="${act}" data-id="${id}"${st?` data-st="${st}"`:''}>${t}</button>`;
+const stepNo=b=>({booked:1,waiting:2,serving:3,done:4}[b.status]||0);
+const miniSteps=b=>b.status==='cancel'?'':`<div class="ministep">${[1,2,3,4].map(i=>`<i class="${i<stepNo(b)?'past':i===stepNo(b)?'now':''}">${i}</i>`).join('<u></u>')}</div>`;
+function stepActs(b){
+ return({booked:BTN('st',b.id,'➡️ ไปขั้นที่ 2: รอคิว','','waiting')+BTN('st',b.id,'ยกเลิก','bad','cancel'),
+  waiting:BTN('st',b.id,'➡️ ไปขั้นที่ 3: กำลังให้บริการ','','serving')+BTN('st',b.id,'ยกเลิก','bad','cancel'),
+  serving:BTN('finish',b.id,'✅ ไปขั้นที่ 4: เสร็จสิ้น'),
+  done:paid(b)?`<span class="mute">${PAY[b.pay.method]} ${baht(b.pay.amount)}</span>`+BTN('receipt',b.id,'ใบเสร็จ','alt'):BTN('pay',b.id,'รับชำระเงิน','alt'),cancel:''}[b.status]);
 }
+// แท็บ "จองคิว": คิวที่ยังไม่เสร็จทั้งหมด (ขั้นที่ 1-3) เสร็จแล้วจะย้ายไปอยู่ใน "ประวัติ"
+function rBook(){
+ const rows=db.bookings.filter(b=>['booked','waiting','serving'].includes(b.status)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+ show($('#bookTable'),rows.length);show($('#bookEmpty'),!rows.length);
+ $('#bookRows').innerHTML=rows.map(b=>`<tr><td>${dfmt(b.date)}${b.date<ds(new Date())?'<div class="mute" style="color:var(--warn)">เลยวันนัด</div>':''}</td><td>${b.time}</td><td>${esc(petLabel(pet(b.pid)))}${onl(b)}${b.note?`<div class="mute">📝 ${esc(b.note)}</div>`:''}</td><td>${esc(b.sname)}<div class="mute">${baht(b.price)}</div>${reqTag(b)}</td><td>${badge(b.status)}${miniSteps(b)}</td><td><div class="acts">${stepActs(b)}</div></td></tr>`).join('');
+}
+// แท็บ "คิววันนี้": ดูได้อย่างเดียว (เปลี่ยนสถานะที่แท็บ "จองคิว")
 function rQueue(){
  $('#qdate').value=ui.qdate;
  const rows=db.bookings.filter(b=>b.date===ui.qdate).sort((a,b)=>a.time.localeCompare(b.time));
- const A=(act,id,t,cls='',st='')=>`<button class="btn ${cls} sm" data-act="${act}" data-id="${id}"${st?` data-st="${st}"`:''}>${t}</button>`;
- const act=b=>({booked:A('st',b.id,'เช็คอิน','','waiting')+A('st',b.id,'ยกเลิก','bad','cancel'),
-  waiting:A('st',b.id,'เริ่มให้บริการ','','serving')+A('st',b.id,'ยกเลิก','bad','cancel'),
-  serving:A('finish',b.id,'เสร็จสิ้น + บันทึก'),
-  done:paid(b)?`<span class="mute">${PAY[b.pay.method]} ${baht(b.pay.amount)}</span>`+A('receipt',b.id,'ใบเสร็จ','alt'):A('pay',b.id,'รับชำระเงิน','alt'),cancel:''}[b.status]);
+ const payInfo=b=>b.status==='cancel'?'<span class="mute">-</span>':paid(b)?`<span class="chip s-done">✅ ชำระแล้ว · ${PAY[paid(b).method]||''} ${baht(paid(b).amount)}</span>`:pend(b)?'<span class="chip s-waiting">📩 แจ้งโอน รอตรวจ</span>':b.pay_req?.rejected?'<span class="chip s-cancel">❌ ปฏิเสธการแจ้งชำระ</span>':'<span class="chip">💳 ยังไม่ชำระ</span>';
  show($('#queueTable'),rows.length);show($('#queueEmpty'),!rows.length);
- $('#queueRows').innerHTML=rows.map(b=>`<tr><td>${b.time}</td><td>${esc(petLabel(pet(b.pid)))}</td><td>${esc(b.sname)}<div class="mute">${baht(b.price)}</div></td><td>${badge(b.status)}</td><td><div class="acts">${act(b)}</div></td></tr>`).join('');
+ $('#queueSum').textContent=rows.length?`ทั้งหมด ${rows.length} คิว · เสร็จแล้ว ${rows.filter(b=>b.status==='done').length} · ยกเลิก ${rows.filter(b=>b.status==='cancel').length}`:'';
+ $('#queueRows').innerHTML=rows.map(b=>`<tr><td>${b.time}</td><td>${esc(petLabel(pet(b.pid)))}${onl(b)}${b.note?`<div class="mute">📝 ${esc(b.note)}</div>`:''}</td><td>${esc(b.sname)}<div class="mute">${baht(b.price)}</div></td><td>${badge(b.status)}${miniSteps(b)}</td><td>${payInfo(b)}</td></tr>`).join('');
 }
 function rCust(){
  show($('#custEmpty'),!db.customers.length);
- $('#custGrid').innerHTML=db.customers.map(c=>`<div class="card"><h3>${esc(c.name)}</h3><div class="mute">${esc(c.phone)}</div><div class="pets">${db.pets.filter(p=>p.cid===c.id).map(p=>`<span class="chip" title="${esc(p.note)}">${esc(p.name)} · ${esc(p.type)}${p.breed?' '+esc(p.breed):''}</span>`).join('')||'<span class="mute">ยังไม่มีสัตว์เลี้ยง</span>'}</div><button class="btn alt sm" data-act="addPet" data-id="${c.id}">+ เพิ่มสัตว์เลี้ยง</button></div>`).join('');
+ $('#custGrid').innerHTML=db.customers.map(c=>`<div class="card"><h3>${esc(c.name)}${c.uid?' <span class="chip s-online">🌐 มีบัญชี</span>':''}</h3><div class="mute">${esc(c.phone)}</div><div class="pets">${db.pets.filter(p=>p.cid===c.id).map(p=>`<span class="chip" title="${esc(p.note)}">${esc(p.name)} · ${esc(p.type)}${p.breed?' '+esc(p.breed):''}</span>`).join('')||'<span class="mute">ยังไม่มีสัตว์เลี้ยง</span>'}</div><button class="btn alt sm" data-act="addPet" data-id="${c.id}">+ เพิ่มสัตว์เลี้ยง</button></div>`).join('');
 }
 function rSvc(){
- show($('#svcTable'),db.services.length);show($('#svcEmpty'),!db.services.length);
- $('#svcRows').innerHTML=db.services.map(s=>`<tr><td>${esc(s.name)}</td><td>${baht(s.price)}</td><td><div class="acts"><button class="btn alt sm" data-act="svcEdit" data-id="${s.id}">แก้ไข</button><button class="btn bad sm" data-act="svcDel" data-id="${s.id}">ลบ</button></div></td></tr>`).join('');
+ show($('#svcCats'),db.services.length);show($('#svcEmpty'),!db.services.length);
+ $('#svcCount').textContent=db.services.length?'('+db.services.length+' รายการ)':'';
+ drawCatalog(db.services,$('#svcRows'),$('#svcCats'),ui.cat,'cat',true);
 }
-function rHist(){
- $('#histPet').innerHTML='<option value="all">สัตว์เลี้ยงทั้งหมด</option>'+db.pets.map(p=>`<option value="${p.id}"${ui.hpet===p.id?' selected':''}>${esc(petLabel(p))}</option>`).join('');
- const rows=db.bookings.filter(b=>b.status==='done'&&(ui.hpet==='all'||b.pid===ui.hpet)).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+/* ===== ประวัติการใช้บริการ: อ่านจากตารางถาวร service_history (ลบ/แก้ไม่ได้) ===== */
+let HIST=null;
+async function loadHist(){
+ const{data,error}=await sb.from('service_history').select('*').order('date',{ascending:false}).order('time',{ascending:false});
+ if(error){HIST=[];HIST.err='โหลดประวัติไม่สำเร็จ: '+error.message+' (รันไฟล์ update-all.sql ใน Supabase แล้วหรือยัง?)'}else HIST=data||[];
+ if(ui.tab==='hist')rHist(true);
+}
+function rHist(fromLoad){
+ if(!fromLoad)loadHist();   // เปิดแท็บ = ดึงข้อมูลล่าสุดทุกครั้ง
+ if(!HIST){show($('#histTable'),false);show($('#histEmpty'),true);$('#histEmpty').textContent='กำลังโหลดประวัติ...';return}
+ const key=h=>(h.pet_name||'-')+' ('+(h.customer_name||'-')+')';
+ const keys=[...new Set(HIST.map(key))].sort();
+ if(ui.hpet!=='all'&&!keys.includes(ui.hpet))ui.hpet='all';
+ $('#histPet').innerHTML='<option value="all">สัตว์เลี้ยงทั้งหมด</option>'+keys.map(k=>`<option value="${esc(k)}"${ui.hpet===k?' selected':''}>${esc(k)}</option>`).join('');
+ const rows=HIST.filter(h=>ui.hpet==='all'||key(h)===ui.hpet);
  show($('#histTable'),rows.length);show($('#histEmpty'),!rows.length);
- $('#histRows').innerHTML=rows.map(b=>`<tr><td>${dfmt(b.date)} ${b.time}</td><td>${esc(petLabel(pet(b.pid)))}</td><td>${esc(b.sname)}</td><td>${esc(b.note)||'-'}</td><td>${paid(b)?PAY[b.pay.method]+' '+baht(b.pay.amount):'<span class="s-waiting">ยังไม่ชำระ</span>'}</td></tr>`).join('');
- $('#histSum').textContent='รวมที่ชำระแล้ว '+baht(rows.reduce((a,b)=>a+(paid(b)?+b.pay.amount:0),0))+' จาก '+rows.length+' รายการ';
+ $('#histEmpty').textContent=HIST.err||'ยังไม่มีประวัติการใช้บริการ — คิวที่กด “เสร็จสิ้น” จะถูกบันทึกที่นี่อัตโนมัติ';
+ $('#histRows').innerHTML=rows.map(h=>`<tr><td>${h.date?dfmt(h.date):'-'} ${esc(h.time||'')}${h.online?' <span class="chip s-online">🌐</span>':''}</td><td>${esc(h.pet_name||'-')}<div class="mute">${esc(h.customer_name||'-')}${h.customer_phone?' · '+esc(h.customer_phone):''}</div></td><td>${esc(h.service_name||'-')}<div class="mute">${baht(h.price)}</div></td><td>${esc(h.note)||'-'}</td><td>${h.paid?`<span class="chip s-done">✅ ${PAY[h.pay_method]||h.pay_method||''} ${baht(h.pay_amount)}</span>${h.receipt_no?`<div class="mute">ใบเสร็จ ${esc(h.receipt_no)}</div>`:''}`:'<span class="s-waiting">ยังไม่ชำระ</span>'}</td></tr>`).join('');
+ const paidRows=rows.filter(h=>h.paid);
+ $('#histSum').textContent='รวมที่ชำระแล้ว '+baht(paidRows.reduce((a,h)=>a+(+h.pay_amount||0),0))+' จาก '+rows.length+' รายการ (ชำระแล้ว '+paidRows.length+')';
 }
+let STAFF=false;const STAFF_TABS=['book','queue','pay','cust','hist'];   // แท็บที่พนักงานเปิดได้
 const VIEWS={dash:rDash,book:rBook,queue:rQueue,pay:rPay,cust:rCust,svc:rSvc,hist:rHist};
 function render(){
  show($('#appView'),!!user);
  if(!user)return;
- $('#userName').textContent=user;$('#title').textContent=TITLES[ui.tab];
+ $('#userName').textContent=user;$('#ava').textContent=(user||'?').trim().charAt(0).toUpperCase();$('#title').textContent=TITLES[ui.tab];
  $$('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===ui.tab));
  Object.keys(VIEWS).forEach(k=>show($('#v-'+k),k===ui.tab));
  VIEWS[ui.tab]();
 }
 
 /* ===== ผูกเหตุการณ์ (คลิก/พิมพ์/เลือก) ===== */
-$$('[data-tab]').forEach(b=>b.onclick=()=>{ui.tab=b.dataset.tab;render()});
+$$('[data-tab]').forEach(b=>b.onclick=()=>{if(STAFF&&!STAFF_TABS.includes(b.dataset.tab))return;ui.tab=b.dataset.tab;keepUi();render()});
+document.addEventListener('click',e=>{const g=e.target.closest('[data-tab-go]');if(g){ui.tab=g.dataset.tabGo;keepUi();render()}});
 $$('[data-range]').forEach(b=>b.onclick=()=>{ui.range=b.dataset.range;render()});
 $('#btnBook').onclick=bookForm;$('#btnCust').onclick=addCust;$('#btnSvc').onclick=()=>svcForm();
 $$('[data-frange]').forEach(b=>b.onclick=()=>{ui.fr=b.dataset.frange;render()});
 $('#qdate').onchange=e=>{ui.qdate=e.target.value;render()};
-$('#histPet').onchange=e=>{ui.hpet=e.target.value;render()};
+$('#histPet').onchange=e=>{ui.hpet=e.target.value;rHist(true)};
+document.addEventListener('click',e=>{const c=e.target.closest('[data-cat]');if(c){ui.cat=c.dataset.cat;keepUi();render()}});
+const redrawShop=()=>{keepUi();$$('.sortbar').forEach(x=>x.outerHTML=sortBar());if(!$('#custView').hidden)drawCust();else render();const i=$$('[data-q]').find(x=>x.offsetParent);if(i&&ui.q){i.focus();i.setSelectionRange(i.value.length,i.value.length)}};
+document.addEventListener('click',e=>{const c=e.target.closest('[data-sort]');if(c){ui.sort=c.dataset.sort;redrawShop()}});
+document.addEventListener('change',e=>{if(e.target.matches('[data-sortsel]')){ui.sort=e.target.value;redrawShop()}});
+let qT;document.addEventListener('input',e=>{if(e.target.matches('[data-q]')){clearTimeout(qT);const v=e.target.value;qT=setTimeout(()=>{ui.q=v;redrawShop()},250)}});
+document.addEventListener('click',e=>{const c=e.target.closest('[data-ccat]');if(c){ui.ccat=c.dataset.ccat;keepUi();drawCust()}});
 document.addEventListener('click',e=>{
- const b=e.target.closest('[data-act]');if(!b)return;
+ const b=e.target.closest('[data-act]');if(!b||!b.dataset.act)return;
  const id=b.dataset.id,a=b.dataset.act;
- ({st:()=>setSt(id,b.dataset.st),finish:()=>finish(id),pay:()=>payNow(id),receipt:()=>showReceipt(id),voidPay:()=>voidPay(id),addPet:()=>addPet(id),svcEdit:()=>svcForm(id),svcDel:()=>delSvc(id)})[a]();
+ ({st:()=>setSt(id,b.dataset.st),finish:()=>finish(id),pay:()=>payNow(id),receipt:()=>showReceipt(id),voidPay:()=>voidPay(id),addPet:()=>addPet(id),svcEdit:()=>svcForm(id),svcDel:()=>delSvc(id),slip:()=>viewSlip(id),rejectPay:()=>rejectPay(id)})[a]();
 });
 
 /* ===== ตรวจการล็อกอิน / ออกจากระบบ ===== */
 function back(why){sessionStorage.setItem('why',why+' @'+new Date().toLocaleTimeString());location.replace('login.html')}
 $('#logoutBtn').onclick=async()=>{await sb.auth.signOut();location.replace('login.html')};
 sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT')back('เหตุการณ์ SIGNED_OUT (session ถูกล้าง หรือรีเฟรช token ไม่ผ่าน)')});
+/* ===== หน้าลูกค้า: ดูบริการได้อย่างเดียว ===== */
+let custSvc=[];
+function drawCust(){drawCatalog(custSvc,$('#custProd'),$('#custCats'),ui.ccat,'ccat',false);if(!custSvc.length)$('#custProd').innerHTML='<div class="empty">ยังไม่มีบริการ</div>'}
+// custStart() และส่วนอื่นของหน้าลูกค้า อยู่ในไฟล์ customer.js
+
 async function start(){
  if(!await validSession())return back('ตรวจ session ไม่ผ่านตอนเปิดหน้าหลัก: '+window.authWhy);
- const{data:{session}}=await sb.auth.getSession();
- user=session.user.email;
+ const acc=await myAccount();
+ if(!acc.isAdmin&&!acc.isStaff)return custStart(acc);   // ผู้ใช้ทั่วไป -> หน้าลูกค้า
+ if(acc.isStaff){   // พนักงาน: ไม่มี ภาพรวมรายได้ / บริการและราคา / ผู้ใช้งานและรหัสผ่าน
+  STAFF=true;$$('[data-admin-only]').forEach(x=>x.hidden=true);
+  if(!STAFF_TABS.includes(ui.tab))ui.tab='book';
+ }
+ $('#userRole').textContent=acc.roleName;
+ user=acc.profile?.name||acc.user.email;
  try{await loadAll()}catch(e){alert('โหลดข้อมูลไม่สำเร็จ: '+e.message)}
  render();
 }
-start();
+window.addEventListener('DOMContentLoaded',start);   // รอให้ทุกไฟล์ (รวม customer.js) โหลดครบก่อนเริ่ม

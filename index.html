@@ -4,32 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ระบบจัดการร้านสัตว์เลี้ยง</title>
+<link rel="icon" type="image/png" href="picture/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<!-- ===== ตัวระบบหลังล็อกอิน ===== -->
+<!-- ===================== หน้าแอดมิน ===================== -->
 <div class="shell" id="appView" hidden>
   <aside class="side">
-    <div class="brand"><span class="logo">🐶</span><b>ร้านสัตว์เลี้ยง</b></div>
-    <div class="menu" role="navigation" aria-label="เมนู">
-      <button data-tab="dash"><span aria-hidden="true">📊</span>ภาพรวม</button>
+    <div class="brand"><img class="logo" src="picture/logo-icon.png" alt="โลโก้ Hug-H0p"><div><b data-shop>ร้านสัตว์เลี้ยง</b><small>ระบบจัดการร้าน</small></div></div>
+    <nav class="menu" aria-label="เมนู">
+      <div class="sep">จัดการร้าน</div>
+      <button data-tab="dash" data-admin-only><span aria-hidden="true">📊</span>ภาพรวม</button>
       <button data-tab="book"><span aria-hidden="true">📅</span>จองคิว</button>
       <button data-tab="queue"><span aria-hidden="true">🛎️</span>คิววันนี้</button>
       <button data-tab="pay"><span aria-hidden="true">💳</span>การชำระเงิน</button>
       <button data-tab="cust"><span aria-hidden="true">👤</span>ลูกค้า</button>
-      <button data-tab="svc"><span aria-hidden="true">🏷️</span>บริการและราคา</button>
+      <button data-tab="svc" data-admin-only><span aria-hidden="true">🏷️</span>บริการและราคา</button>
       <button data-tab="hist"><span aria-hidden="true">🕘</span>ประวัติ</button>
-    </div>
+      <div class="sep">บัญชี</div>
+      <a href="users.html" data-admin-only><span aria-hidden="true">👥</span>ผู้ใช้งานและรหัสผ่าน</a>
+      <a href="profile.html"><span aria-hidden="true">🙍</span>ข้อมูลของฉัน</a>
+    </nav>
   </aside>
 
   <div class="main">
-    <div class="top">
+    <header class="top">
       <h1 id="title">แผงควบคุม</h1>
-      <span><span id="userName"></span> <button class="btn alt sm" id="logoutBtn">ออกจากระบบ</button></span>
-    </div>
+      <div class="who"><span class="ava" id="ava">?</span><span class="nm"><span id="userName"></span><small id="userRole">แอดมิน</small></span><button class="btn alt sm" id="logoutBtn">ออกจากระบบ</button></div>
+    </header>
 
     <main class="pad">
 
@@ -53,7 +58,7 @@
           <div class="panel">
             <h2 style="font-size:18px" id="chartTitle">รายได้รายวัน</h2>
             <div class="chart" id="chart" role="img" aria-label="กราฟรายได้"></div>
-            <div style="height:24px"></div>
+            <div style="height:26px"></div>
           </div>
           <div class="panel">
             <h2 style="font-size:18px;margin-bottom:16px">บริการยอดนิยม</h2>
@@ -64,18 +69,19 @@
 
       <!-- จองคิว -->
       <section id="v-book" hidden>
-        <div class="bar"><h2 style="font-size:16px">คิวที่จองไว้</h2><button class="btn" id="btnBook">+ จองคิวใหม่</button></div>
+        <div class="bar"><h2>คิวที่ยังไม่เสร็จ</h2><span class="mute">กดปุ่มเพื่อเลื่อนไปขั้นถัดไป · เสร็จแล้วดูได้ที่ “ประวัติ”</span><button class="btn" id="btnBook">+ จองคิวใหม่</button></div>
         <div class="tw">
-          <table id="bookTable"><thead><tr><th>วันที่</th><th>เวลา</th><th>สัตว์เลี้ยง</th><th>บริการ</th><th>ราคา</th><th></th></tr></thead><tbody id="bookRows"></tbody></table>
-          <div class="empty" id="bookEmpty">ยังไม่มีคิวที่จองไว้ กด “จองคิวใหม่” เพื่อเริ่มต้น</div>
+          <table id="bookTable"><thead><tr><th>วันที่</th><th>เวลา</th><th>สัตว์เลี้ยง</th><th>บริการ / ราคา</th><th>ขั้นตอน</th><th>ดำเนินการ</th></tr></thead><tbody id="bookRows"></tbody></table>
+          <div class="empty" id="bookEmpty">ไม่มีคิวที่ค้างอยู่ กด “จองคิวใหม่” เพื่อเริ่มต้น</div>
         </div>
       </section>
 
       <!-- คิวและสถานะ -->
       <section id="v-queue" hidden>
-        <div class="bar"><h2 style="font-size:16px">คิวและสถานะการให้บริการ</h2><input type="date" id="qdate" style="width:auto" aria-label="เลือกวันที่"></div>
+        <div class="bar"><h2>คิวและสถานะการให้บริการ <span class="mute" id="queueSum"></span></h2><input type="date" id="qdate" style="width:auto" aria-label="เลือกวันที่"></div>
+        <p class="info" style="margin:0 0 14px">👀 หน้านี้ดูได้อย่างเดียว — ถ้าต้องการเลื่อนขั้นตอนหรือยกเลิกคิว ไปที่แท็บ <button type="button" class="btn alt sm" data-tab-go="book">📅 จองคิว</button></p>
         <div class="tw">
-          <table id="queueTable"><thead><tr><th>เวลา</th><th>สัตว์เลี้ยง</th><th>บริการ</th><th>สถานะ</th><th>ดำเนินการ</th></tr></thead><tbody id="queueRows"></tbody></table>
+          <table id="queueTable"><thead><tr><th>เวลา</th><th>สัตว์เลี้ยง</th><th>บริการ</th><th>ขั้นตอน</th><th>การชำระเงิน</th></tr></thead><tbody id="queueRows"></tbody></table>
           <div class="empty" id="queueEmpty">วันนี้ยังไม่มีคิว ไปที่ “จองคิว” เพื่อเพิ่มคิวใหม่</div>
         </div>
       </section>
@@ -88,12 +94,17 @@
           <button data-frange="month">เดือน</button>
         </div>
         <div class="kg" id="payKpi"></div>
-        <div class="bar"><h2 style="font-size:16px">ค้างชำระ</h2><span class="mute" id="owedSum"></span></div>
+        <div class="bar"><h2>ค้างชำระ</h2><span class="mute" id="owedSum"></span></div>
         <div class="tw">
           <table id="owedTable"><thead><tr><th>วันที่</th><th>สัตว์เลี้ยง</th><th>บริการ</th><th>ยอดค้าง</th><th></th></tr></thead><tbody id="owedRows"></tbody></table>
           <div class="empty" id="owedEmpty">ไม่มีรายการค้างชำระ</div>
         </div>
-        <div class="bar" style="margin-top:24px"><h2 style="font-size:16px">ใบเสร็จที่ออกแล้ว</h2></div>
+        <div class="bar" style="margin-top:26px"><h2>❌ การแจ้งชำระที่ปฏิเสธ</h2><span class="mute" id="rejSum"></span></div>
+        <div class="tw">
+          <table id="rejTable"><thead><tr><th>วันที่</th><th>สัตว์เลี้ยง</th><th>บริการ</th><th>ยอด</th><th>สาเหตุที่ปฏิเสธ</th><th></th></tr></thead><tbody id="rejRows"></tbody></table>
+          <div class="empty" id="rejEmpty">ไม่มีรายการที่ปฏิเสธ</div>
+        </div>
+        <div class="bar" style="margin-top:26px"><h2>ใบเสร็จที่ออกแล้ว</h2></div>
         <div class="tw">
           <table id="payTable"><thead><tr><th>เลขที่</th><th>วันที่ชำระ</th><th>สัตว์เลี้ยง / บริการ</th><th>วิธีชำระ</th><th>ยอด</th><th></th></tr></thead><tbody id="payRows"></tbody></table>
           <div class="empty" id="payEmpty">ยังไม่มีการชำระเงินในช่วงนี้</div>
@@ -102,23 +113,23 @@
 
       <!-- ลูกค้าและสัตว์เลี้ยง -->
       <section id="v-cust" hidden>
-        <div class="bar"><h2 style="font-size:16px">ข้อมูลลูกค้าและสัตว์เลี้ยง</h2><button class="btn" id="btnCust">+ เพิ่มลูกค้า</button></div>
+        <div class="bar"><h2>ข้อมูลลูกค้าและสัตว์เลี้ยง</h2><button class="btn" id="btnCust">+ เพิ่มลูกค้า</button></div>
         <div class="grid" id="custGrid"></div>
         <div class="empty" id="custEmpty">ยังไม่มีลูกค้า กด “เพิ่มลูกค้า”</div>
       </section>
 
-      <!-- บริการและราคา -->
+      <!-- บริการและราคา (การ์ดรูป + ชื่อ + ราคา แยกหมวด) -->
       <section id="v-svc" hidden>
-        <div class="bar"><h2 style="font-size:16px">บริการและราคา</h2><button class="btn" id="btnSvc">+ เพิ่มบริการ</button></div>
-        <div class="tw">
-          <table id="svcTable"><thead><tr><th>บริการ</th><th>ราคา</th><th></th></tr></thead><tbody id="svcRows"></tbody></table>
-          <div class="empty" id="svcEmpty">ยังไม่มีบริการ กด “เพิ่มบริการ”</div>
-        </div>
+        <div class="bar"><h2>บริการและราคา <span class="mute" id="svcCount"></span></h2><button class="btn" id="btnSvc">+ เพิ่มบริการ</button></div>
+        <div class="sorthost" id="svcSort"></div>
+        <div class="catbar" id="svcCats" role="group" aria-label="หมวดบริการ"></div>
+        <div id="svcRows"></div>
+        <div class="empty" id="svcEmpty">ยังไม่มีบริการ กด “เพิ่มบริการ”</div>
       </section>
 
       <!-- ประวัติการใช้บริการ -->
       <section id="v-hist" hidden>
-        <div class="bar"><h2 style="font-size:16px">ประวัติการใช้บริการ</h2><select id="histPet" style="width:auto;max-width:100%" aria-label="เลือกสัตว์เลี้ยง"></select></div>
+        <div class="bar"><h2>ประวัติการใช้บริการ <span class="chip s-done" title="บันทึกอัตโนมัติเมื่อคิวเสร็จสิ้น ลบหรือแก้ไขไม่ได้">🔒 บันทึกถาวร</span></h2><select id="histPet" style="width:auto;max-width:100%" aria-label="เลือกสัตว์เลี้ยง"></select></div>
         <div class="tw">
           <table id="histTable"><thead><tr><th>วันที่</th><th>สัตว์เลี้ยง</th><th>บริการ</th><th>บันทึก</th><th>ชำระเงิน</th></tr></thead><tbody id="histRows"></tbody></table>
           <div class="empty" id="histEmpty">ยังไม่มีประวัติการใช้บริการ</div>
@@ -126,9 +137,47 @@
         <p class="mute" id="histSum"></p>
       </section>
 
-      <p class="mute" style="margin-top:24px">ข้อมูลเก็บใน Supabase (PostgreSQL)</p>
+      <p class="mute foot-note">ข้อมูลเก็บใน Supabase (PostgreSQL)</p>
     </main>
   </div>
+</div>
+
+<!-- ===================== หน้าลูกค้า (ผู้ใช้ทั่วไป) ===================== -->
+<div class="cust" id="custView" hidden>
+  <header class="ctop">
+    <img class="logo" src="picture/logo-icon.png" alt="โลโก้ Hug-H0p"><span class="brandname" data-shop>ร้านสัตว์เลี้ยง</span>
+    <nav class="ctabs" aria-label="เมนูลูกค้า">
+      <button data-ctab="shop"><span aria-hidden="true">🛍️</span>บริการ</button>
+      <button data-ctab="pets"><span aria-hidden="true">🐾</span>สัตว์เลี้ยงของฉัน</button>
+      <button data-ctab="bookings"><span aria-hidden="true">📅</span>การจองของฉัน<b class="badge" id="cBadge" hidden></b></button>
+    </nav>
+    <div class="who"><span class="ava" id="cAva">?</span><span class="nm" id="custName"></span><a class="btn alt sm" href="profile.html">ข้อมูลของฉัน</a><button class="btn alt sm" id="custOut">ออกจากระบบ</button></div>
+  </header>
+  <main class="cpad">
+    <div class="hero"><h1 id="hello">สวัสดี 👋</h1><p id="heroSub">เลือกดูบริการอาบน้ำ ตัดขน และดูแลสัตว์เลี้ยงของเรา</p>
+      <div class="hstats"><span>🐾 <b id="stPets">0</b> สัตว์เลี้ยง</span><span>📅 <b id="stUp">0</b> คิวที่กำลังจะถึง</span><span>💳 <b id="stDue">0</b> รอชำระ</span></div></div>
+
+    <!-- บริการ -->
+    <section id="c-shop">
+      <div class="sorthost" id="custSort"></div>
+      <div class="catbar" id="custCats" role="group" aria-label="หมวดบริการ"></div>
+      <div id="custProd"></div>
+    </section>
+
+    <!-- สัตว์เลี้ยงของฉัน -->
+    <section id="c-pets" hidden>
+      <div class="bar"><h2>🐾 สัตว์เลี้ยงของฉัน</h2><button class="btn" id="btnAddPet">+ เพิ่มสัตว์เลี้ยง</button></div>
+      <div class="grid" id="petGrid"></div>
+      <div class="empty panel" id="petEmpty" hidden>ยังไม่มีสัตว์เลี้ยง กด “เพิ่มสัตว์เลี้ยง” เพื่อเริ่มต้น แล้วจองคิวได้เลย</div>
+    </section>
+
+    <!-- การจองของฉัน -->
+    <section id="c-bookings" hidden>
+      <div class="bar"><h2>📅 การจองของฉัน</h2><button class="btn" id="btnNewBook">+ จองคิวใหม่</button></div>
+      <div class="catbar" id="bkFilter" role="group" aria-label="กรองการจอง"></div>
+      <div class="stack" id="bkList"></div>
+    </section>
+  </main>
 </div>
 
 <dialog id="dlg"></dialog>
@@ -136,6 +185,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="config.js"></script>
+<script src="datepicker.js"></script>
 <script src="app.js"></script>
+<script src="customer.js"></script>
 </body>
 </html>

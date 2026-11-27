@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ข้อมูลของฉัน | ระบบจัดการร้านสัตว์เลี้ยง</title>
+<link rel="icon" type="image/png" href="picture/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="ctop">
+  <img class="logo" src="picture/logo-icon.png" alt="โลโก้ Hug-H0p"><span class="brandname" data-shop>ร้านสัตว์เลี้ยง</span>
+  <div class="who"><span class="ava" id="ava">?</span><span class="nm"><span id="me"></span><small id="role"></small></span>
+    <a class="btn alt sm" href="index.html">← กลับหน้าหลัก</a><button class="btn alt sm" id="outBtn">ออกจากระบบ</button></div>
+</header>
+
+<main class="cpad narrow" id="page" hidden>
+  <div class="hero"><h1>🙍 ข้อมูลของฉัน</h1><p>แก้ไขชื่อ เบอร์โทร และรหัสผ่านของบัญชีตัวเอง</p></div>
+
+  <div class="stack">
+    <!-- ข้อมูลส่วนตัว -->
+    <form class="panel" id="infoForm">
+      <h2 style="font-size:18px">ข้อมูลส่วนตัว</h2>
+      <label for="em">อีเมล (เปลี่ยนไม่ได้)</label><input id="em" readonly>
+      <label for="nm">ชื่อที่แสดง</label><input id="nm" required>
+      <label for="ph">เบอร์โทร</label><input id="ph" type="tel" placeholder="08x-xxx-xxxx">
+      <div class="err" id="infoMsg" role="status"></div>
+      <button class="btn" id="infoBtn">บันทึกข้อมูล</button>
+    </form>
+
+    <!-- เปลี่ยนรหัสผ่าน -->
+    <form class="panel" id="passForm" autocomplete="off">
+      <h2 style="font-size:18px">เปลี่ยนรหัสผ่าน</h2>
+      <label for="op">รหัสผ่านปัจจุบัน</label><div class="pw"><input id="op" type="password" required autocomplete="current-password"><button type="button" class="eye" data-eye="op" aria-label="แสดงรหัสผ่าน" title="แสดงรหัสผ่าน">👁</button></div>
+      <label for="np">รหัสผ่านใหม่ (อย่างน้อย 6 ตัว)</label><div class="pw"><input id="np" type="password" minlength="6" required autocomplete="new-password"><button type="button" class="eye" data-eye="np" aria-label="แสดงรหัสผ่าน" title="แสดงรหัสผ่าน">👁</button></div>
+      <label for="np2">ยืนยันรหัสผ่านใหม่</label><div class="pw"><input id="np2" type="password" minlength="6" required autocomplete="new-password"><button type="button" class="eye" data-eye="np2" aria-label="แสดงรหัสผ่าน" title="แสดงรหัสผ่าน">👁</button></div>
+      <div class="err" id="passMsg" role="status"></div>
+      <button class="btn" id="passBtn">เปลี่ยนรหัสผ่าน</button>
+    </form>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="profile.js"></script>
+</body>
+</html>

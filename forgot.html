@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ลืมรหัสผ่าน | ระบบจัดการร้านสัตว์เลี้ยง</title>
+<link rel="icon" type="image/png" href="picture/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="auth">
+  <!-- ฝั่งซ้าย: แนะนำร้าน -->
+  <aside class="auth-side">
+    <div class="auth-logo"><img src="picture/logo.png" alt="Hug-H0p Pet Grooming"></div>
+    <h1 data-shop>ร้านสัตว์เลี้ยง</h1>
+    <p>ระบบจัดการร้านอาบน้ำ ตัดขน และดูแลสัตว์เลี้ยง ครบในที่เดียว</p>
+    <ul class="auth-feat">
+      <li><span>📅</span>จองคิวและติดตามสถานะการให้บริการ</li>
+      <li><span>🛁</span>บริการอาบน้ำ ตัดขน ดูแลสุขภาพ 20 รายการ</li>
+      <li><span>💳</span>รับชำระเงิน ออกใบเสร็จ และสรุปรายได้</li>
+    </ul>
+    <div class="auth-pics"><img src="images/services/s01.jpg" alt=""><img src="images/services/s06.jpg" alt=""><img src="images/services/s03.jpg" alt=""></div>
+  </aside>
+
+  <!-- ฝั่งขวา: ฟอร์ม -->
+  <main class="auth-main">
+    <form class="auth-card" id="forgotForm">
+      <h2>ลืมรหัสผ่าน 🔑</h2>
+      <p class="sub">กรอกอีเมลที่ใช้สมัคร ระบบจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ไปให้</p>
+      <label for="u">อีเมล</label><input id="u" name="u" type="email" autocomplete="username" placeholder="name@example.com" required>
+      <div class="err" id="err" role="alert"></div>
+      <div class="okmsg" id="ok" role="status"></div>
+      <button class="btn block" id="btn" style="margin-top:6px">ส่งลิงก์ตั้งรหัสผ่านใหม่</button>
+      <p class="foot"><a href="login.html">← กลับไปหน้าเข้าสู่ระบบ</a></p>
+    </form>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="forgot.js"></script>
+</body>
+</html>

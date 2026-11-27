@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ผู้ใช้งานและรหัสผ่าน | ระบบจัดการร้านสัตว์เลี้ยง</title>
+<link rel="icon" type="image/png" href="picture/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="ctop">
+  <img class="logo" src="picture/logo-icon.png" alt="โลโก้ Hug-H0p"><span class="brandname" data-shop>ร้านสัตว์เลี้ยง</span>
+  <div class="who"><span class="ava" id="ava">?</span><span class="nm"><span id="me"></span><small>แอดมิน</small></span>
+    <a class="btn alt sm" href="index.html">← กลับหน้าหลัก</a><button class="btn alt sm" id="outBtn">ออกจากระบบ</button></div>
+</header>
+
+<main class="cpad" id="page" hidden>
+  <div class="hero"><h1>👥 ผู้ใช้งานและรหัสผ่าน</h1><p>ดูอีเมล รหัสผ่าน และสิทธิ์ของผู้ใช้ทุกคน (เฉพาะแอดมินเท่านั้น)</p></div>
+
+  <!-- เพิ่มพนักงานจากผู้ใช้ที่สมัครแล้ว -->
+  <form class="panel staffbox" id="staffForm" autocomplete="off">
+    <div><h2 style="font-size:18px">👔 เพิ่มพนักงาน</h2><div class="mute">เลือกผู้ใช้ที่สมัครไว้แล้ว เพื่อให้เป็นพนักงาน (จองคิว · ลูกค้า · รับชำระเงิน)</div></div>
+    <div class="staffrow"><input id="staffEmail" list="custEmails" type="email" placeholder="พิมพ์หรือเลือกอีเมลผู้ใช้" required aria-label="อีเมลผู้ใช้"><datalist id="custEmails"></datalist><button class="btn" id="staffBtn">👔 ตั้งเป็นพนักงาน</button></div>
+    <div class="err" id="staffMsg" role="status"></div>
+    <div id="staffList"></div>
+  </form>
+
+  <div class="bar">
+    <div class="stats" style="margin:0"><div class="stat"><b id="nAll">0</b>ทั้งหมด</div><div class="stat"><b id="nAdmin">0</b>แอดมิน</div><div class="stat"><b id="nStaff">0</b>พนักงาน</div><div class="stat"><b id="nCust">0</b>ผู้ใช้ทั่วไป</div></div>
+    <input id="search" type="search" placeholder="🔍 ค้นหาชื่อหรืออีเมล" style="width:280px;max-width:100%" aria-label="ค้นหาผู้ใช้">
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>ชื่อ</th><th>อีเมล</th><th>รหัสผ่าน</th><th>สิทธิ์</th><th>สมัครเมื่อ</th><th>เข้าใช้ล่าสุด</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="empty" id="empty" hidden>ไม่พบผู้ใช้</div>
+  </div>
+
+  <p class="info" style="margin-top:16px">ℹ️ รหัสผ่านจะแสดงหลังผู้ใช้สมัครใหม่ เข้าสู่ระบบอีกครั้ง หรือแอดมินตั้งรหัสให้ — ถ้าขึ้นว่า “ยังไม่มีข้อมูล” ให้กด “ตั้งรหัสใหม่” หรือให้ผู้ใช้ล็อกอินใหม่หนึ่งครั้ง</p>
+</main>
+
+<dialog id="dlg"></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="users.js"></script>
+</body>
+</html>

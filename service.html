@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>รายละเอียดบริการ | ระบบจัดการร้านสัตว์เลี้ยง</title>
+<link rel="icon" type="image/png" href="picture/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="ctop">
+  <img class="logo" src="picture/logo-icon.png" alt="โลโก้ Hug-H0p"><span class="brandname" data-shop>ร้านสัตว์เลี้ยง</span>
+  <div class="who"><span class="ava" id="ava">?</span><span class="nm"><span id="me"></span><small id="role"></small></span>
+    <button type="button" class="btn alt sm" data-back>← กลับ</button></div>
+</header>
+
+<main class="cpad" id="page" hidden>
+  <!-- ปุ่มกลับ + เส้นทาง -->
+  <nav class="crumb" aria-label="เส้นทาง">
+    <button type="button" class="btn alt sm backbtn" data-back>← กลับ</button>
+    <a href="index.html">หน้าหลัก</a><span>›</span><span id="cCat"></span><span>›</span><b id="cName" style="color:var(--ink);font-weight:500"></b>
+  </nav>
+
+  <!-- รายละเอียดบริการ -->
+  <section class="pd">
+    <div class="pd-img" id="pImg" title="กดเพื่อดูรูปใหญ่"></div>
+    <div class="pd-info">
+      <span class="chip" id="pCat"></span>
+      <h1 id="pName"></h1>
+      <div class="pd-price"><b id="pPrice"></b><span class="mute">/ ครั้ง</span></div>
+      <div class="pd-rows">
+        <div>หมวดหมู่</div><div id="rCat"></div>
+        <div>รายละเอียด</div><div id="rDesc"></div>
+        <div>รหัสบริการ</div><div id="rId"></div>
+        <div>ชำระเงิน</div><div>💵 เงินสด · 📱 โอนเงิน · 💳 บัตร (ชำระที่ร้าน)</div>
+      </div>
+      <div class="pd-acts">
+        <button type="button" class="btn alt" data-back>← กลับไปเลือกบริการ</button>
+        <a class="btn" id="bookBtn" href="index.html" hidden>📅 จองบริการนี้</a>
+        <a class="btn" id="editBtn" href="index.html" hidden>✏️ แก้ไขบริการนี้</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- บริการอื่นในหมวดเดียวกัน -->
+  <section class="pd-sec" id="relSec" hidden>
+    <h2>บริการอื่นในหมวด <span id="relCat"></span></h2>
+    <div class="sgrid" id="rel"></div>
+  </section>
+</main>
+
+<main class="cpad" id="notFound" hidden>
+  <div class="panel empty"><h2 style="font-size:20px;color:var(--ink)">ไม่พบบริการนี้</h2><p>บริการอาจถูกลบไปแล้ว</p><button type="button" class="btn" data-back>← กลับ</button></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="service.js"></script>
+</body>
+</html>
